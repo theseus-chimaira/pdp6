@@ -750,6 +750,42 @@ c_switches(int argc, char *argv[])
 	apr_set_switches(getapr(), switches);
 }
 
+/* Read-only state queries for deterministic instruction/exception tests.
+ * Both are handled by the simulation thread, so they cannot observe a
+ * partially updated APR pulse.  They neither advance time nor request
+ * the retired AAP pulse/timing trace machinery. */
+static void
+c_cpustatus(int argc, char *argv[])
+{
+	Apr *a = getapr();
+	const char *state;
+	(void)argc;
+	(void)argv;
+	if(a->run)
+		state = "RUNNING";
+	else if(a->remote_start || a->key_start ||
+	        (a->extpulse & EXT_KEY_START))
+		state = "START_PENDING";
+	else
+		state = "HALTED";
+	printf("APR_STATUS_V1 %s\n", state);
+	fflush(stdout);
+}
+
+static void
+c_aprclass(int argc, char *argv[])
+{
+	Apr *a = getapr();
+	(void)argc;
+	(void)argv;
+	printf("APR_CLASS_V1 NXM=%d ILLOP=%d PDLOV=%d "
+	       "PI_ACTIVE=%d PI_REQ=%03o PI_CYC=%d\n",
+	       !!a->cpa_non_exist_mem, !!a->cpa_illeg_op,
+	       !!a->cpa_pdl_ov, !!a->pi_active,
+	       a->pi_req, !!a->pi_cyc);
+	fflush(stdout);
+}
+
 static void
 c_power(int argc, char *argv[])
 {
@@ -833,6 +869,10 @@ struct {
 		"press the PDP-6 READ IN key" },
 	{ "start", c_start,
 		"press START with an automated address: start address" },
+	{ "cpustatus", c_cpustatus,
+		"read-only APR START_PENDING/RUNNING/HALTED acknowledgement" },
+	{ "aprclass", c_aprclass,
+		"read-only APR exception and PI latch snapshot" },
 	{ "switches", c_switches,
 		"set the automated PDP-6 console switch word" },
 	{ "power", c_power,
