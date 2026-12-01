@@ -9,3 +9,12 @@
 /tools/dtr2dta
 /tools/ld6
 /tools/ptdump
+
+# Additional generated build/test output (v1)
+/emu/test_dc
+/emu/test_dt
+/emu/test_pclk
+/emu/test_dis340
+*.o
+*.pyc
+__pycache__/
