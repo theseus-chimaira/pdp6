@@ -2,3 +2,10 @@
 /emu/pdp6_headless_v1
 /emu/pdp6_n
 /emu/pdp6_s
+
+# Generated PDP-6 host utilities
+/tools/as6
+/tools/dta2dtr
+/tools/dtr2dta
+/tools/ld6
+/tools/ptdump
