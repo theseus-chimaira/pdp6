@@ -185,6 +185,7 @@ struct Membus
 
 	Mem *fmem;	/* fast memory */
 	Mem *cmem[16];	/* 16 16k core modules */
+	u8 interleave;	/* one bit per adjacent pair of 16K modules */
 };
 extern Membus memterm;	/* terminator */
 Mem *wakemem(Membus *bus, uint64_t now);
@@ -230,6 +231,7 @@ Device *make16kmem(int argc, char *argv[]);
 Device *make256kmem(int argc, char *argv[]);
 
 void attachmem(Mem *mem, int p, Membus *bus, int n);
+bool interleavemem(Membus *bus, unsigned int pairs);
 void readmem(const char *file, word *mem, word size);
 void showmem(Membus *bus);
 word *getmemref(Membus *bus, hword addr, int fastmem, int *busy);

@@ -72,7 +72,7 @@ synccore(Mem *mem)
 
 /* This is based on the 161C memory */
 static int
-wakecore(Mem *mem, int sel, Membus *bus)
+wakecore(Mem *mem, int addr, Membus *bus)
 {
 	bool p2, p3;
 	CMem *core;
@@ -125,9 +125,7 @@ wakecore(Mem *mem, int sel, Membus *bus)
 		core->cmc_pse_sync = 0;
 
 		/* strobe address and send acknowledge */
-		core->cma |= bus->c12>>4 & 037777;
-core->cma |= sel<<14;
-core->cma &= core->mask;
+		core->cma = addr & core->mask;
 		core->cma_rd_rq |= !!(bus->c12 & MEMBUS_RD_RQ);
 		core->cma_wr_rq |= !!(bus->c12 & MEMBUS_WR_RQ);
 		//trace("	sending ADDR ACK\n");
@@ -252,13 +250,24 @@ powerff(Mem *mem)
  * until restart/restore propagation is independently calibrated. */
 enum { CORE_CYCLE = 4700, CORE_WRITE_TAIL = 4700 - 2485 };
 
-static int
-coresel(Membus *bus)
+/* F-67 (162,161C), sec. 3: exchange MA21 and MA35.
+ * Use the same physical address for the bus, wait and direct access. */
+static hword
+coreaddr(Membus *bus, hword addr)
 {
-	return ((bus->c12 & MEMBUS_MA21_1) ? 1 : 0) |
-	       ((bus->c12 & MEMBUS_MA20_1) ? 2 : 0) |
-	       ((bus->c12 & MEMBUS_MA19_1) ? 4 : 0) |
-	       ((bus->c12 & MEMBUS_MA18_1) ? 8 : 0);
+	if(bus->interleave & (1U << (addr >> 15)))
+		addr ^= ((addr ^ (addr >> 14)) & 1) * 040001;
+	return addr;
+}
+
+static hword
+buscoreaddr(Membus *bus)
+{
+	int sel = ((bus->c12 & MEMBUS_MA21_1) ? 1 : 0) |
+	          ((bus->c12 & MEMBUS_MA20_1) ? 2 : 0) |
+	          ((bus->c12 & MEMBUS_MA19_1) ? 4 : 0) |
+	          ((bus->c12 & MEMBUS_MA18_1) ? 8 : 0);
+	return coreaddr(bus, (sel << 14) | (bus->c12 >> 4 & 037777));
 }
 
 /* A shared module needs a common processor timebase. Until that is
@@ -281,7 +290,7 @@ memwait(Membus *bus, uint64_t now)
 	if((bus->c12 & MEMBUS_MA_FMC_SEL1) && bus->fmem &&
 	   bus->fmem->bus[((FMem *)bus->fmem->module)->fmc_p_sel] == bus)
 		return 0;
-	mem = bus->cmem[coresel(bus)];
+	mem = bus->cmem[buscoreaddr(bus) >> 14];
 	if(!mem || !privatecore(mem, bus))
 		return 0;
 	core = mem->module;
@@ -291,7 +300,7 @@ memwait(Membus *bus, uint64_t now)
 Mem *
 wakemem(Membus *bus, uint64_t now)
 {
-	int sel;
+	hword addr;
 	Mem *mem;
 	CMem *core;
 
@@ -299,9 +308,9 @@ wakemem(Membus *bus, uint64_t now)
 	if((bus->c12 & MEMBUS_MA_FMC_SEL1) && bus->fmem &&
 	   !bus->fmem->wake(bus->fmem, 0, bus))
 		return bus->fmem;
-	sel = coresel(bus);
-	mem = bus->cmem[sel];
-	if(!mem || mem->wake(mem, sel, bus))
+	addr = buscoreaddr(bus);
+	mem = bus->cmem[addr >> 14];
+	if(!mem || mem->wake(mem, addr, bus))
 		return nil;
 	core = mem->module;
 	if(privatecore(mem, bus)){
@@ -435,10 +444,32 @@ attachmem(Mem *mem, int p, Membus *bus, int n)
 		bus->fmem = mem;
 	else if(mem->dev.type == cmem_ident || mem->dev.type == mmem_ident){
 		core = mem->module;
-		for(i = 0; i < core->size/040000; i++)
+		for(i = 0; i < core->size/040000; i++){
+			bus->interleave &= ~(1U << ((i+n) >> 1));
 			bus->cmem[i+n] = mem;
+		}
 	}
 	mem->bus[p] = bus;
+}
+
+/* Configure before loading or running the processor. A pair must
+ * consist of two separate, ordinary Type 161C modules. */
+bool
+interleavemem(Membus *bus, unsigned int pairs)
+{
+	int i;
+	if(pairs & ~0377U)
+		return 0;
+	for(i = 0; i < 16; i += 2)
+		if(pairs & (1U << (i >> 1))){
+			Mem *a = bus->cmem[i], *b = bus->cmem[i+1];
+			if(!a || !b || a == b ||
+			   ((CMem *)a->module)->size != 040000 ||
+			   ((CMem *)b->module)->size != 040000)
+				return 0;
+		}
+	bus->interleave = pairs;
+	return 1;
 }
 
 void
@@ -452,6 +483,8 @@ showmem(Membus *bus)
 		ff = bus->fmem->module;
 		printf("fastmem: proc %d\n", ff->fmc_p_sel);
 	}
+	if(bus->interleave)
+		printf("interleaved core pairs: %03o\n", bus->interleave);
 	for(i = 0; i < 16; i++)
 		if(bus->cmem[i]){
 			core = bus->cmem[i]->module;
@@ -470,6 +503,7 @@ getmemref(Membus *bus, hword addr, int fastmem, int *busy)
 		if(busy) *busy = ff->fmc_act;
 		return &ff->ff[addr];
 	}
+	addr = coreaddr(bus, addr);
 	if(bus->cmem[addr>>14]){
 		core = bus->cmem[addr>>14]->module;
 		if(busy) *busy = core->cmc_p_act >= 0;

@@ -3262,8 +3262,13 @@ defpulse(mc_rq_pulse)
 	rempulse(apr, &mc_error_dly);
 	pulse(apr, &mc_error_dly, 100000);	// 7-9
 
-	if(ma_ok || apr->ex_inh_rel)
-		pulse(apr, &mc_rq_1, 50 + memwait(&apr->membus, apr->pulse_clock + 50));
+	/* F-67 (162,161C), p. 1-5: relocating a core address adds
+	 * 100 ns before memory access. Fast memory is never relocated. */
+	if(ma_ok || apr->ex_inh_rel){
+		int delay = apr->ex_inh_rel ? 50 : 150;
+		pulse(apr, &mc_rq_1, delay +
+		    memwait(&apr->membus, apr->pulse_clock + delay));
+	}
 	else
 		pulse(apr, &mc_illeg_address, 150);	// 7-9
 	if(apr->key_mem_stop || apr->ma == apr->mas && apr->sw_addr_stop)
