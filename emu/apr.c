@@ -2349,19 +2349,38 @@ defpulse(ar_cry_comp)
 	}
 }
 
+/* Nominal Type 166 carry time: parallel initiating pulses, then
+ * 20 ns per ripple stage (Bell et al., CACM Jan. 1978, p. 59).
+ * The 6205 output pulse is 25 ns. Allow 40 ns for the initiating
+ * control pulse, and 25 ns for the completion pulse amplifier.
+ * F-67, 1965 vol. 1 sec. 6.2d; circuit manual 1966 secs. 3.13,
+ * 4.8, 4.10. This is a timing estimate, not transistor simulation.
+ * Track the partial sum locally because simultaneous halfword
+ * increments can meet a ripple from the low half. */
+static int
+ar_carry_delay(word partial, word wave, int first)
+{
+	int end = 40;
+	int time = first;
+	while(wave){
+		word next = (partial & wave & FW) << 1;
+		partial ^= wave & FW;
+		if(time + 25 > end)
+			end = time + 25;
+		time += 20;
+		wave = next;
+	}
+	return end + 25;
+}
+
 defpulse_(ar_pm1_t1)
 {
-	if(apr->inst == BLT || AR_PM1_LTRT)
-		ar_cry_in(apr, 01000001);	// 6-9
-	else
-		ar_cry_in(apr, 1);		// 6-6
-	// There must be some delay after the carry is done
-	// but I don't quite know how this works,
-	// so we just use 100ns as the average value
-	// given in "The Evolution of the DECsystem-10"
+	word carry = apr->inst == BLT || AR_PM1_LTRT ? 01000001 : 1;
+	int delay = ar_carry_delay(apr->n.ar, carry, 0);
+	ar_cry_in(apr, carry);		// 6-9
 	if(!apr->ar_com_cont && !apr->sw_art3_maint)
-		pulse(apr, &art3, 100);		// 6-9
-	pulse(apr, &ar_cry_comp, 100);		// 6-9
+		pulse(apr, &art3, delay);	// 6-9
+	pulse(apr, &ar_cry_comp, delay);	// 6-9
 }
 
 defpulse(ar_pm1_t0)
@@ -2379,11 +2398,12 @@ defpulse_(ar_negate_t0)
 
 defpulse(ar_ast2)
 {
-	ar_cry_in(apr, (~apr->c.ar & apr->c.mb) << 1);	// 6-8
-	// see comment in ar_pm1_t1
+	word carry = (~apr->c.ar & apr->c.mb) << 1;
+	int delay = ar_carry_delay(apr->n.ar, carry, 20);
+	ar_cry_in(apr, carry);		// 6-8
 	if(!apr->ar_com_cont && !apr->sw_art3_maint)
-		pulse(apr, &art3, 50);			// 6-9
-	pulse(apr, &ar_cry_comp, 50);			// 6-9
+		pulse(apr, &art3, delay);	// 6-9
+	pulse(apr, &ar_cry_comp, delay);	// 6-9
 }
 
 defpulse_(ar_ast1)
