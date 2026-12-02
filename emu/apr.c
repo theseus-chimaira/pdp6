@@ -1674,7 +1674,8 @@ defpulse(dst18)
 defpulse(dst17a)
 {
 	apr->dsf6 = 0;		// 6-26
-	pulse(apr, apr->dsf7 ? &dst19 : &dst19a, 0);	// 6-26
+	/* DST19 includes the 50 ns delay to DST19B (BS-D-166-0-DS-2). */
+	pulse(apr, apr->dsf7 ? &dst19 : &dst19a, apr->dsf7 ? 50 : 0);	// 6-26
 }
 
 defpulse(dst17)
