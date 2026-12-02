@@ -3198,7 +3198,9 @@ defpulse_(mc_addr_ack)
 {
 	set_mc_rq(apr, 0);			// 7-9
 	if(!apr->mc_rd && apr->mc_wr)
-		pulse(apr, &mc_wr_rs, 0);	// 7-8
+		/* F-67 (162,161C), fig. 2-8: processor restart delay.
+		 * Bus/remaining interface delay is included in ACK. */
+		pulse(apr, &mc_wr_rs, 70);	// 7-8
 }
 
 defpulse(mc_non_exist_rd)
@@ -3609,11 +3611,12 @@ if(!apr->run){
 	/* Pulses from memory  */
 	if(apr->membus.c12 & MEMBUS_MAI_ADDR_ACK){
 		apr->membus.c12 &= ~MEMBUS_MAI_ADDR_ACK;
-		/* F-67 (162,161C), table 1-1: write call/return 420/750 ns.
-		 * Existing request and return pulses consume 50 ns each.
-		 * Read ACK retains the provisional delay, before read restart. */
-		pulse(apr, &mai_addr_ack, apr->mc_rd ? 200 :
-		    memory == apr->membus.fmem ? 320 : 650);
+		/* F-67 (162,161C), table 1-1 and figs. 2-8, 3-5:
+		 * same ACK for read/write, followed by 70 ns write restart.
+		 * Keep nominal 420/750 ns write service, less 100 ns
+		 * request/return and 70 ns restart. */
+		pulse(apr, &mai_addr_ack,
+		    memory == apr->membus.fmem ? 250 : 580);
 	}
 	if(apr->membus.c12 & MEMBUS_MAI_RD_RS){
 		apr->membus.c12 &= ~MEMBUS_MAI_RD_RS;

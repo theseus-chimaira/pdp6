@@ -245,10 +245,12 @@ powerff(Mem *mem)
 	ff->fmc_wr = 0;
 }
 
-/* F-67 (162,161C), pp. 1-4--1-5. Busy time and service time
- * are different. The RMW tail is provisional: use the nominal
- * cycle remainder after read restart, pending T5 calibration. */
-enum { CORE_CYCLE = 4700, CORE_RMW_TAIL = 4700 - 2485 };
+/* F-67 (162,161C), pp. 1-4--1-5 and figs. 3-5, 3-8.
+ * Both write forms wait at T5 until restart. T6 to T11 has
+ * 1900 ns of explicit delays plus circuit propagation.
+ * Retain the conservative nominal post-read cycle remainder
+ * until restart/restore propagation is independently calibrated. */
+enum { CORE_CYCLE = 4700, CORE_WRITE_TAIL = 4700 - 2485 };
 
 static int
 coresel(Membus *bus)
@@ -305,9 +307,9 @@ wakemem(Membus *bus, uint64_t now)
 	if(privatecore(mem, bus)){
 		if(bus->c12 & MEMBUS_MAI_ADDR_ACK)
 			core->ready = now + CORE_CYCLE;
-		if((bus->c12_pulse & MEMBUS_WR_RS) && core->cma_rd_rq &&
-		   core->cma_wr_rq && core->ready < now + CORE_RMW_TAIL)
-			core->ready = now + CORE_RMW_TAIL;
+		if((bus->c12_pulse & MEMBUS_WR_RS) && core->cma_wr_rq &&
+		   core->ready < now + CORE_WRITE_TAIL)
+			core->ready = now + CORE_WRITE_TAIL;
 	}
 	return mem;
 }
