@@ -187,7 +187,8 @@ struct Membus
 	Mem *cmem[16];	/* 16 16k core modules */
 };
 extern Membus memterm;	/* terminator */
-void wakemem(Membus *bus);
+Mem *wakemem(Membus *bus, uint64_t now);
+int memwait(Membus *bus, uint64_t now);
 
 /* Fast memory 162, 16 words */
 struct FMem
@@ -218,6 +219,7 @@ struct CMem
 	i8 cmc_p_act;
 	u8 cmc_last_proc;
 	bool cmc_pse_sync;
+	uint64_t ready;	/* nominal core-bank availability in scheduler ticks */
 };
 #define CMEM_IDENT "cmem161C"
 #define MMEM_IDENT "moby"
@@ -464,6 +466,7 @@ struct Apr
 	int extpulse;
 	bool ia_inh;	// this is asserted for some time
 
+	uint64_t pulse_clock;	/* elapsed scheduler ticks, not wall time */
 	/* This could be abstracted away */
 	TPulse pulses[MAXPULSE];
 	TPulse *pfree;

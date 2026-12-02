@@ -118,6 +118,9 @@ rempulse(Apr *apr, Pulse *p)
 		if((*pp)->p == p){
 			tp = *pp;
 			*pp = tp->next;
+			/* Preserve the absolute time of the next queued pulse. */
+			if(*pp)
+				(*pp)->t += tp->t;
 			pfree(apr, tp);
 			break;
 		}
@@ -139,6 +142,7 @@ stepone(Apr *apr)
 
 	p = apr->pulse;
 	if(p == nil) return 0;
+	apr->pulse_clock += p->t;
 	apr->pulse = p->next;
 	trace("pulse %s\n", p->p->n);
 	p->p->f(apr);
@@ -3236,7 +3240,7 @@ defpulse(mc_rq_pulse)
 	pulse(apr, &mc_error_dly, 100000);	// 7-9
 
 	if(ma_ok || apr->ex_inh_rel)
-		pulse(apr, &mc_rq_1, 50);
+		pulse(apr, &mc_rq_1, 50 + memwait(&apr->membus, apr->pulse_clock + 50));
 	else
 		pulse(apr, &mc_illeg_address, 150);	// 7-9
 	if(apr->key_mem_stop || apr->ma == apr->mas && apr->sw_addr_stop)
@@ -3282,7 +3286,8 @@ defpulse_(mc_rd_wr_rs_pulse)
 	if(apr->mc_split_cyc_sync)
 		pulse(apr, &mc_split_wr_rq, 0);	// 7-8
 	else
-		pulse(apr, &mc_wr_rs, 100);	// 7-8
+		/* Read/write second call: 265 ns including MC RS T1 (50). */
+		pulse(apr, &mc_wr_rs, 215);	// 7-8
 }
 
 /*
@@ -3474,6 +3479,7 @@ aprcycle(void *p)
 	Busdev *dev;
 	int i, devcode;
 	bool iot_go_pulse;
+	Mem *memory = nil;
 
 	apr = p;
 	if(!apr->sw_power){
@@ -3575,22 +3581,24 @@ if(!apr->run){
 
 	/* Pulses to memory */
 	if(apr->membus.c12_pulse & (MEMBUS_WR_RS | MEMBUS_RQ_CYC)){
-		wakemem(&apr->membus);
+		memory = wakemem(&apr->membus, apr->pulse_clock);
 		apr->membus.c12 &= ~MEMBUS_WR_RS;
 	}
 
 	/* Pulses from memory  */
 	if(apr->membus.c12 & MEMBUS_MAI_ADDR_ACK){
 		apr->membus.c12 &= ~MEMBUS_MAI_ADDR_ACK;
-		// TODO: figure out a better delay
-		// NB: must be at least 200 because
-		//     otherwise MC STOP won't be set in time
-		pulse(apr, &mai_addr_ack, 200);
+		/* F-67 (162,161C), table 1-1: write call/return 420/750 ns.
+		 * Existing request and return pulses consume 50 ns each.
+		 * Read ACK retains the provisional delay, before read restart. */
+		pulse(apr, &mai_addr_ack, apr->mc_rd ? 200 :
+		    memory == apr->membus.fmem ? 320 : 650);
 	}
 	if(apr->membus.c12 & MEMBUS_MAI_RD_RS){
 		apr->membus.c12 &= ~MEMBUS_MAI_RD_RS;
-		// TODO: as above
-		pulse(apr, &mai_rd_rs, 200);
+		/* Read call/return 380/2750 ns, less the same 100 ns.
+		 * This calibrates service latency, not core-bank occupancy. */
+		pulse(apr, &mai_rd_rs, memory == apr->membus.fmem ? 280 : 2650);
 	}
 	if(apr->mc_rd && apr->membus.c34){
 		/* 7-6, 7-9 */

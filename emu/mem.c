@@ -174,6 +174,7 @@ powercore(Mem *mem)
 //	printf("[powercore]\n");
 	core = mem->module;
 	readmem(core->filename, core->core, core->size);
+	core->ready = 0;
 	core->cmc_aw_rq = 1;
 	core->cmc_p_act = -1;
 	core->cmc_last_proc = 2;	/* not reset by the hardware :/ */
@@ -244,32 +245,71 @@ powerff(Mem *mem)
 	ff->fmc_wr = 0;
 }
 
-void
-wakemem(Membus *bus)
+/* F-67 (162,161C), pp. 1-4--1-5. Busy time and service time
+ * are different. The RMW tail is provisional: use the nominal
+ * cycle remainder after read restart, pending T5 calibration. */
+enum { CORE_CYCLE = 4700, CORE_RMW_TAIL = 4700 - 2485 };
+
+static int
+coresel(Membus *bus)
+{
+	return ((bus->c12 & MEMBUS_MA21_1) ? 1 : 0) |
+	       ((bus->c12 & MEMBUS_MA20_1) ? 2 : 0) |
+	       ((bus->c12 & MEMBUS_MA19_1) ? 4 : 0) |
+	       ((bus->c12 & MEMBUS_MA18_1) ? 8 : 0);
+}
+
+/* A shared module needs a common processor timebase. Until that is
+ * implemented, apply occupancy only to single-processor modules. */
+static bool
+privatecore(Mem *mem, Membus *bus)
+{
+	int i;
+	for(i = 0; i < 4; i++)
+		if(mem->bus[i] != &memterm && mem->bus[i] != bus)
+			return 0;
+	return 1;
+}
+
+int
+memwait(Membus *bus, uint64_t now)
+{
+	Mem *mem;
+	CMem *core;
+	if((bus->c12 & MEMBUS_MA_FMC_SEL1) && bus->fmem &&
+	   bus->fmem->bus[((FMem *)bus->fmem->module)->fmc_p_sel] == bus)
+		return 0;
+	mem = bus->cmem[coresel(bus)];
+	if(!mem || !privatecore(mem, bus))
+		return 0;
+	core = mem->module;
+	return core->ready > now ? (int)(core->ready - now) : 0;
+}
+
+Mem *
+wakemem(Membus *bus, uint64_t now)
 {
 	int sel;
-	int nxm;
+	Mem *mem;
+	CMem *core;
 
-	if(bus->c12 & MEMBUS_MA_FMC_SEL1){
-		/* Fast memory is optional. With no module attached, let the
-		 * ordinary core-memory selection handle the request instead
-		 * of dereferencing a nonexistent fast-memory device. */
-		nxm = bus->fmem ? bus->fmem->wake(bus->fmem, 0, bus) : 1;
-		if(nxm)
-			goto core;
-	}else{
-	core:
-		sel = 0;
-		if(bus->c12 & MEMBUS_MA21_1) sel |= 001;
-		if(bus->c12 & MEMBUS_MA20_1) sel |= 002;
-		if(bus->c12 & MEMBUS_MA19_1) sel |= 004;
-		if(bus->c12 & MEMBUS_MA18_1) sel |= 010;
-		if(bus->cmem[sel])
-			nxm = bus->cmem[sel]->wake(bus->cmem[sel], sel, bus);
-		else
-			nxm = 1;
+	/* Fast memory is optional; an unselected module falls back to core. */
+	if((bus->c12 & MEMBUS_MA_FMC_SEL1) && bus->fmem &&
+	   !bus->fmem->wake(bus->fmem, 0, bus))
+		return bus->fmem;
+	sel = coresel(bus);
+	mem = bus->cmem[sel];
+	if(!mem || mem->wake(mem, sel, bus))
+		return nil;
+	core = mem->module;
+	if(privatecore(mem, bus)){
+		if(bus->c12 & MEMBUS_MAI_ADDR_ACK)
+			core->ready = now + CORE_CYCLE;
+		if((bus->c12_pulse & MEMBUS_WR_RS) && core->cma_rd_rq &&
+		   core->cma_wr_rq && core->ready < now + CORE_RMW_TAIL)
+			core->ready = now + CORE_RMW_TAIL;
 	}
-	/* TODO: do something when memory didn't respond */
+	return mem;
 }
 
 /* Allocate a core memory module and
