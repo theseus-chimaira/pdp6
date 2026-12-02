@@ -5,8 +5,6 @@
 char *dt_ident = DT_IDENT;
 char *dx_ident = DX_IDENT;
 
-// TODO: currently only selected drive will move, this is wrong
-
 /*
  * The PDP-6 Type-551 is wired to Type-136 peripheral slot 4.
  *
@@ -38,7 +36,7 @@ enum
 static uchar
 dxread(Dx555 *dx)
 {
-	if(dx->dt->ut_rev)
+	if(dx->motion < 0)
 		return *dx->cur ^ 017;
 	else
 		return *dx->cur;
@@ -47,26 +45,59 @@ dxread(Dx555 *dx)
 static void
 dxwrite(Dx555 *dx, uchar d)
 {
-	if(dx->dt->ut_rev)
+	if(dx->motion < 0)
 		*dx->cur = d ^ 017;
 	else
 		*dx->cur = d;
 }
 
+/*
+ * H-555 pp. 2-3--2-4: motion commands latch in the transport.
+ * Selection gates commands and head signals, not motor motion.
+ * Retain the existing approximate reversal coast, per transport.
+ */
+static void
+dxsetmotion(Dx555 *dx, int go, int rev, int delay)
+{
+	int motion;
+
+	if(dx == nil || !dx->mounted)
+		return;
+	motion = go ? (rev ? -1 : 1) : 0;
+	if(motion && dx->motion && motion != dx->motion){
+		if(dx->motion < 0){
+			if(dx->cur - dx->start > DT_TURN_COAST_LINES)
+				dx->cur -= DT_TURN_COAST_LINES;
+			else
+				dx->cur = dx->start;
+		}else{
+			if(dx->end - dx->cur > DT_TURN_COAST_LINES)
+				dx->cur += DT_TURN_COAST_LINES;
+			else
+				dx->cur = dx->end-1;
+		}
+	}
+	if(motion != dx->motion)
+		dx->motion_delay = motion ? delay : 0;
+	dx->motion = motion;
+}
+
 static void
 dxmove(Dx555 *dx)
 {
-	// At end of tape read the last word forever
-	if(dx->dt->ut_rev){
-dx->motion = -1;
-		dx->cur--;
-		if(dx->cur < dx->start)
+	if(!dx->mounted || !dx->motion || dx->motion_delay)
+		return;
+	/* Preserve the legacy raw-image end-of-tape behavior. */
+	if(dx->motion < 0){
+		if(dx->cur == dx->start)
 			dx->cur = dx->start+5;
+		else
+			dx->cur--;
 	}else{
-dx->motion = 1;
-		dx->cur++;
-		if(dx->cur >= dx->end)
+		if(dx->cur >= dx->end-1)
 			dx->cur = dx->end-6;
+		else
+			dx->cur++;
 	}
 }
 
@@ -99,6 +130,8 @@ dxdep(Device *dev, const char *reg, word data)
 static void
 resetdx(Dx555 *dx)
 {
+	dx->motion = 0;
+	dx->motion_delay = 0;
 	dx->size = DTSIZE;
 	dx->cur = dx->start;
 	dx->end = dx->start + dx->size;
@@ -392,28 +425,10 @@ setstat(Dt551 *dt, int state)
 static void
 dtsetgo(Dt551 *dt, int go)
 {
-/*
-//	printf("setting GO %d %d\n", dt->ut_go, go);
-	if(dt->ut_go != go){
-		if(go)
-			printf("DECtape started\n\n\n");
-		else
-			printf("DECtape stopped\n\n\n");
-	}
-*/
-	/*
-	 * Starting from rest reacquires mark-track timing.  Without this T CLEAR,
-	 * a UTE/check phase left by one transport can immediately raise INFO ERROR
-	 * when software stops it and selects another transport.
-	 */
 	if(go && !dt->ut_go)
 		dt_tclear(dt);
-
-	// little hack: stop tape motion here. motion is set in dxmove
-	// i hope selectdx is safe?
-	if(!go && selectdx(dt) == 1)
-		dt->seldx->motion = 0;
 	dt->ut_go = go;
+	dxsetmotion(dt->seldx, go, dt->ut_rev, 0);
 }
 
 static void
@@ -675,7 +690,22 @@ static void
 dtcycle(void *p)
 {
 	Dt551 *dt;
+	int i;
+
 	dt = (Dt551*)p;
+	/*
+	 * Advance all transports independently of controller selection.
+	 * A transport's own start/turnaround hold follows it on deselection.
+	 */
+	for(i = 0; i < 8; i++){
+		Dx555 *dx = dt->dx[i];
+		if(dx == nil)
+			continue;
+		if(dx->motion_delay)
+			dx->motion_delay--;
+		if(dx != dt->seldx)
+			dxmove(dx);
+	}
 
 	if(dt->delay){
 		if(--dt->delay == 0){
@@ -703,17 +733,19 @@ debug("ILL op %d %d %d\n", nunits, dt->ut_btm_switch, UT_WRTM);
 				setstat(dt, RW_ACTIVE);
 			else if(!UT_DN)
 				setstat(dt, RW_RQ);
-		}else
-			/* Don't move during delay.
-			 * TODO: is this right? */
+		}else{
+			/* A reselected moving tape keeps moving during UT START. */
+			if(dt->seldx)
+				dxmove(dt->seldx);
 			goto ret;
+		}
 	}
 
 	// TODO: maybe do something else here?
 	if(dt->seldx == nil)
 		goto ret;
 
-	if(!dt->ut_go)
+	if(!dt->ut_go || !dt->seldx->motion || dt->seldx->motion_delay)
 		goto ret;
 
 	// sense; start writing
@@ -760,12 +792,22 @@ wake_dt(void *dev)
 	dt = (Dt551*)dev;
 	bus = dt->bus;
 	if(IOB_RESET){
+		int i;
+
+		/* Reset must not leave unattended transports winding. */
+		for(i = 0; i < 8; i++)
+			if(dt->dx[i]){
+				dt->dx[i]->motion = 0;
+				dt->dx[i]->motion_delay = 0;
+			}
 		dt->ut_incomp_block = 0;
 
 		dtsetgo(dt, 0);	// have to do this before deselection
 		dt->ut_pia = 0;
 		dt->ut_units = 0;
 		dt->ut_units_select = 0;
+		dt->seldx = nil;
+		dt->delay = 0;
 		dt->ut_fcn = 0;
 		dt->ut_time = 0;
 		dt->ut_wren = 0;
@@ -831,12 +873,25 @@ dbg2("UTC CONO CLEAR\n");
 			int nunits;
 			int oldfcn;
 			int oldrev;
+			int motion_delay;
+			/* H-551 p. 2-11: 0, 35, 225, 300 ms, at 30k lines/s. */
+			static const int delays[] = { 0, 1050, 6750, 9000 };
 			Dx555 *oldsel;
 
 			oldsel = dt->seldx;
 			oldfcn = dt->ut_fcn;
 			oldrev = dt->ut_rev;
-			dtsetgo(dt, bus->c12>>13 & 1);	// have to do this before deselection
+			motion_delay = delays[bus->c12>>9 & 03];
+			/*
+			 * As in newemu, apply the new motion levels to the old
+			 * selection before changing the unit select lines. A
+			 * GO-preserving deselect leaves that transport running.
+			 */
+			dxsetmotion(oldsel, bus->c12>>13 & 1,
+			    bus->c12>>12 & 1, motion_delay);
+			if((bus->c12>>13 & 1) && !dt->ut_go)
+				dt_tclear(dt);
+			dt->ut_go = bus->c12>>13 & 1;
 			dt->ut_pia = bus->c12 & 07;
 			dt->ut_units = bus->c12>>3 & 07;
 			dt->ut_fcn = bus->c12>>6 & 07;
@@ -870,29 +925,10 @@ dbg2("SEL/%o GO/%o REV/%o TIME/%o FCN/%o\n", dt->ut_units_select,
 				    oldsel ? oldsel->unit : -1,
 				    oldsel ? (long)(oldsel->cur-oldsel->start) : -1L,
 				    oldrev);
-			/*
-			 * Model the unavoidable physical coast before a moving Type-555
-			 * reverses.  With zero turnaround distance the raw-line model skips
-			 * the adjacent reverse block mark (for example FWD block 3 would
-			 * reverse directly to block 1 instead of block 2).  Coast in the old
-			 * direction, then T CLEAR/reacquire before consuming reverse lines.
-			 */
-			if(dt->ut_go && oldsel == dt->seldx && oldrev != dt->ut_rev){
-				if(oldrev){
-					if(dt->seldx->cur - dt->seldx->start >
-					    DT_TURN_COAST_LINES)
-						dt->seldx->cur -= DT_TURN_COAST_LINES;
-					else
-						dt->seldx->cur = dt->seldx->start;
-				}else{
-					if(dt->seldx->end - dt->seldx->cur >
-					    DT_TURN_COAST_LINES)
-						dt->seldx->cur += DT_TURN_COAST_LINES;
-					else
-						dt->seldx->cur = dt->seldx->end-1;
-				}
+			/* The new selection receives the same latched command. */
+			dxsetmotion(dt->seldx, dt->ut_go, dt->ut_rev, motion_delay);
+			if(dt->ut_go && oldsel == dt->seldx && oldrev != dt->ut_rev)
 				dt_tclear(dt);
-			}
 			/*
 			 * Oldemu keeps mark/data timing in the controller rather than in
 			 * each Type-555 transport.  If software changes unit while GO stays
@@ -924,17 +960,7 @@ dbg2("SEL/%o GO/%o REV/%o TIME/%o FCN/%o\n", dt->ut_units_select,
 				 * better, but for now clear it here. */
 				dt_tclear(dt);
 
-				switch(dt->ut_time){
-				case 1:	// 20ms
-					dt->delay = 600;
-					break;
-				case 2:	// 160ms
-					dt->delay = 4800;
-					break;
-				case 3: // 300ms
-					dt->delay = 9000;
-					break;
-				}
+				dt->delay = motion_delay;
 				// T CLEAR; 3-4
 				dt->tmk = 0;
 				dt->uteck = 0;	// 3-15
