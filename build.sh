@@ -2,21 +2,93 @@
 # Build the host component and install into the selected PDP-10 prefix.
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
-: "${PDP10_PREFIX:?set PDP10_PREFIX}"
+: "${PDP10_PREFIX:=/usr/local}"
 case "$PDP10_PREFIX" in /*) ;; *) PDP10_PREFIX="$PWD/$PDP10_PREFIX" ;; esac
 export PDP10_PREFIX
 : "${TMPDIR:=$HOME/tmp}"
 export TMPDIR
 mkdir -p "$TMPDIR"
-. "$root/install-priv-v1.sh"
 : "${JOBS:=2}"
 case "$JOBS" in ''|*[!0-9]*|0) echo "invalid JOBS" >&2; exit 2;; esac
 
+p10_path_writable()
+{
+    p10_path=$1
+    # A missing destination inherits the access of its nearest parent.
+    while [ ! -e "$p10_path" ] && [ ! -L "$p10_path" ]; do
+        p10_parent=$(dirname "$p10_path")
+        [ "$p10_parent" != "$p10_path" ] || return 1
+        p10_path=$p10_parent
+    done
+    if [ -d "$p10_path" ]; then
+        [ -w "$p10_path" ] && [ -x "$p10_path" ]
+    elif [ -L "$p10_path" ]; then
+        [ -w "$(dirname "$p10_path")" ] && [ -x "$(dirname "$p10_path")" ]
+    else
+        [ -w "$p10_path" ] && [ -w "$(dirname "$p10_path")" ] &&
+            [ -x "$(dirname "$p10_path")" ]
+    fi
+}
+
+p10_install_select()
+{
+    p10_elevate=
+    p10_need=no
+    case "${PDP10_INSTALL_PRIV:-auto}" in
+        auto)
+            for p10_dest do
+                if ! p10_path_writable "$p10_dest"; then
+                    p10_need=yes
+                    break
+                fi
+            done ;;
+        always) p10_need=yes ;;
+        never)
+            for p10_dest do
+                if ! p10_path_writable "$p10_dest"; then
+                    printf 'Installation destination is not writable: %s\n' "$p10_dest" >&2
+                    return 1
+                fi
+            done ;;
+        *) echo "PDP10_INSTALL_PRIV must be auto, always or never" >&2
+           return 2 ;;
+    esac
+    [ "$p10_need" = yes ] && [ "$(id -u)" != 0 ] || return 0
+    p10_elevate=${SUDO:-sudo}
+}
+
+p10_install_run()
+{
+    if [ -n "${p10_elevate:-}" ]; then
+        # Allow fixed options such as SUDO='sudo -S' without globbing.
+        set -f
+        set -- $p10_elevate "$@"
+        set +f
+        "$@"
+    else
+        "$@"
+    fi
+}
+
+p10_install_bin()
+{
+    p10_bin_dir=$PDP10_PREFIX/bin
+    p10_install_select "$p10_bin_dir" "$p10_bin_dir/$2"
+    # Replace atomically rather than changing a hardlinked prior binary.
+    p10_install_run sh -eu -c '
+        mkdir -p "$1"
+        tmp=$(mktemp "$1/.$3-v1.XXXXXXXX")
+        trap '\''rm -f "$tmp"'\'' EXIT HUP INT TERM
+        install -m 755 "$2" "$tmp"
+        mv -f "$tmp" "$1/$3"
+    ' sh "$p10_bin_dir" "$1" "$2"
+}
+
 # Preserve the SIMH pdp6 binary name. AAP uses pdp6-aap.
 cd "$root"
-make -B -j"$JOBS" -C emu pdp6 pdp6_s pdp6_n pdp6_headless_v1
+make -B -j"$JOBS" -C emu pdp6_s pdp6_n pdp6_headless_v1
 make -B -j"$JOBS" -C tools all
-p10_install_bin emu/pdp6 pdp6-aap
+p10_install_bin emu/pdp6_headless_v1 pdp6-aap
 for name in pdp6_s pdp6_n pdp6_headless_v1; do
     p10_install_bin "emu/$name" "$name"
 done
