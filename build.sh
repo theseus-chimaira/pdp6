@@ -9,6 +9,12 @@ export PDP10_PREFIX
 export TMPDIR
 mkdir -p "$TMPDIR"
 : "${JOBS:=2}"
+# The interactive panel requires SDL; keep headless worker builds independent.
+panel=no
+case "${1:-}" in
+    --panel) panel=yes; shift ;;
+esac
+[ "$#" -eq 0 ] || { echo "usage: build.sh [--panel]" >&2; exit 2; }
 case "$JOBS" in ''|*[!0-9]*|0) echo "invalid JOBS" >&2; exit 2;; esac
 
 p10_path_writable()
@@ -77,7 +83,7 @@ p10_install_bin()
     # Replace atomically rather than changing a hardlinked prior binary.
     p10_install_run sh -eu -c '
         mkdir -p "$1"
-        tmp=$(mktemp "$1/.$3-v1.XXXXXXXX")
+        tmp=$(mktemp "$1/.$3.XXXXXXXX")
         trap '\''rm -f "$tmp"'\'' EXIT HUP INT TERM
         install -m 755 "$2" "$tmp"
         mv -f "$tmp" "$1/$3"
@@ -86,10 +92,13 @@ p10_install_bin()
 
 # Preserve the SIMH pdp6 binary name. AAP uses pdp6-aap.
 cd "$root"
-make -B -j"$JOBS" -C emu pdp6_s pdp6_n pdp6_headless_v1
+make -B -j"$JOBS" -C emu pdp6_s pdp6_n pdp6_headless
 make -B -j"$JOBS" -C tools all
-p10_install_bin emu/pdp6_headless_v1 pdp6-aap
-for name in pdp6_s pdp6_n pdp6_headless_v1; do
+if [ "$panel" = yes ]; then
+    make -B -j"$JOBS" -C emu pdp6
+fi
+p10_install_bin emu/pdp6_headless pdp6-aap
+for name in pdp6_s pdp6_n pdp6_headless; do
     p10_install_bin "emu/$name" "$name"
 done
 for name in as6 ld6 ptdump dtr2dta; do
@@ -98,4 +107,17 @@ done
 # DAIMOS has its own dta2dtr; do not overwrite it.
 if [ ! -x "$PDP10_PREFIX/bin/dta2dtr" ]; then
     p10_install_bin tools/dta2dtr dta2dtr
+fi
+
+
+# The panel, unlike the headless runner, reads init.ini and panel artwork.
+if [ "$panel" = yes ]; then
+    p10_install_bin emu/pdp6 pdp6-aap-panel
+    p10_data_dir="$PDP10_PREFIX/share/pdp6-aap"
+    p10_install_select "$p10_data_dir" "$p10_data_dir/art" \
+        "$p10_data_dir/init-full-4dt.ini" "$p10_data_dir/init-full-8dt.ini"
+    p10_install_run install -d "$p10_data_dir" "$p10_data_dir/art"
+    p10_install_run install -m 644 emu/init-full-4dt.ini \
+        emu/init-full-8dt.ini "$p10_data_dir/"
+    p10_install_run install -m 644 art/*.png "$p10_data_dir/art/"
 fi
