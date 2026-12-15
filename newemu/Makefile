@@ -4,8 +4,8 @@ LIBS=-lpthread -lm -lSDL2 `pkg-config lua --libs`
 #CFLAGS=-g -O3 -mcpu=cortex-a53 -mtune=cortex-a53
 CFLAGS=-g -Wall -Wno-parentheses
 
-pdp6: main.c panel6.c pdp6.c netmem.c tty.c pt.c dis340.c dc.c ut.c ge.c audio.c ttytelnet.c common.c lua.c
-	cc $(CFLAGS) -o $@ $^ $(INC) $(LIBS)
+pdp6: main.c panel6.c pdp6.c netmem.c tty.c pt.c dis340.c dc.c ut.c ge.c audio.c ttytelnet.c common.c lua.c ../emu/args.h ../emu/chargen.inc
+	cc $(CFLAGS) -o $@ $(filter %.c,$^) $(INC) $(LIBS)
 
 run: pdp6
 	./pdp6

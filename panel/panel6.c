@@ -125,7 +125,7 @@ Element *iobus_l, *cr_l, *crbuf_l, *ptr_l, *ptrbuf_l,
 Element *extra_sw;
 Element *extra_l;
 
-#include "elements.inc"
+#include "../emu/elements.inc"
 
 void
 setlights(uchar b, Element *l, int n)

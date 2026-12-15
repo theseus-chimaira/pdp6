@@ -8,6 +8,6 @@ CFLAGS=  -g -fno-diagnostics-show-caret \
 LIBS=	`sdl2-config --libs` `pkg-config SDL2_image --libs` -lpthread
 
 
-panel6: $(SRC)
+panel6: $(SRC) panel6.h ../emu/util.h ../emu/elements.inc
 	$(CC) $(CFLAGS) $(SRC) $(LIBS) -o panel6
 

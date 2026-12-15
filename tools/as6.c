@@ -6,7 +6,7 @@
 #include <stdarg.h>
 #include "pdp6common.h"
 #include "pdp6bin.h"
-#include "args.h"
+#include "../emu/args.h"
 
 // TODO: A,,B
 

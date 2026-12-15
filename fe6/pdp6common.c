@@ -3,7 +3,7 @@
 #include <string.h>
 #include <stdint.h>
 #include <ctype.h>
-#include "pdp6common.h"
+#include "../tools/pdp6common.h"
 
 word fw(hword l, hword r) { return ((word)right(l) << 18) | (word)right(r); }
 word point(word pos, word sz, hword p) { return (pos<<30)|(sz<<24)|p; }

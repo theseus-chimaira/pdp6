@@ -280,7 +280,7 @@ getdir(int brm, int xy, int c, int *pos, int *neg)
 	}
 }
 
-#include "chargen.inc"
+#include "../emu/chargen.inc"
 
 static void
 cycle_dis(PDP6 *pdp, IOdev *dev, int pwr)

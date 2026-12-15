@@ -1,5 +1,5 @@
 SRC=emu.c apr.c mem.c tty.c pt.c dc.c dt.c pclk.c netmem.c netcons.c cmd.c util.c threading.c rtc.c ../tools/pdp6common.c
-H=pdp6.h ../tools/pdp6common.h threading.h
+H=pdp6.h ../tools/pdp6common.h threading.h util.h args.h
 # clang
 #CFLAGS= -Wno-shift-op-parentheses -Wno-logical-op-parentheses \
 #        -Wno-bitwise-op-parentheses

@@ -1,6 +1,6 @@
 #include "common.h"
 #include "pdp6.h"
-#include "args.h"
+#include "../emu/args.h"
 
 #include <fcntl.h>
 #include <unistd.h>

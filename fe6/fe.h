@@ -3,8 +3,8 @@
 #include <string.h>
 #include <stdint.h>
 #include <ctype.h>
-#include "util.h"
-#include "pdp6common.h"
+#include "../emu/util.h"
+#include "../tools/pdp6common.h"
 #include "threading.h"
 
 #define nil NULL
