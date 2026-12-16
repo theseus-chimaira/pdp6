@@ -743,35 +743,6 @@ updatept(Ptp *ptp, Ptr *ptr)
 	}
 }
 
-static void
-putpixel(SDL_Texture *screen, int x, int y, Uint32 col)
-{
-	// TODO: rewrite for SDL2
-/*
-	Uint32 *p = (Uint32*)screen->pixels;
-	if(x < 0 || x >= screen->w ||
-	   y < 0 || y >= screen->h)
-		return;
-	p += y*screen->w+x;
-	*p = SDL_MapRGBA(screen->format,
-		col&0xFF, (col>>8)&0xFF, (col>>16)&0xFF, (col>>24)&0xFF);
-*/
-}
-
-static void
-drawhline(SDL_Texture *screen, int y, int x1, int x2, Uint32 col)
-{
-	for(; x1 < x2; x1++)
-		putpixel(screen, x1, y, col);
-}
-
-static void
-drawvline(SDL_Texture *screen, int x, int y1, int y2, Uint32 col)
-{
-	for(; y1 < y2; y1++)
-		putpixel(screen, x, y1, col);
-}
-
 static Point
 xform(Grid *g, Point p)
 {
@@ -788,29 +759,6 @@ ismouseover(Element *e, int x, int y)
 	p = xform(e->grid, e->pos);
 	return x >= p.x && x <= p.x + e->surf[e->state]->w &&
 	       y >= p.y && y <= p.y + e->surf[e->state]->h;
-}
-
-static void
-drawgrid(Grid *g, SDL_Texture *s, Uint32 col)
-{
-	Image *pi;
-	int x, y;
-	int xmax, ymax;
-	Point p;
-
-	pi = g->panel->surf;
-	xmax = pi->w/g->xscl;
-	ymax = pi->h/g->yscl;
-	for(x = 0; x < xmax; x++){
-		p = xform(g, (Point){ x, 0 });
-		drawvline(s, p.x,
-		          p.y - pi->h, p.y, col);
-	}
-	for(y = 0; y < ymax; y++){
-		p = xform(g, (Point){ 0, y });
-		drawhline(s, p.y,
-		          p.x, p.x + pi->w, col);
-	}
 }
 
 static void
@@ -1327,15 +1275,6 @@ void main340(void);
 
 		SDL_SetRenderDrawColor(renderer, 0xFF, 0, 0, 0xff);
 		SDL_RenderDrawRect(renderer, &digitindline);
-
-//		SDL_LockSurface(screen);
-//		drawgrid(&opgrid1, screen, 0xFFFFFF00);
-//		drawgrid(&opgrid2, screen, 0xFF0000FF);
-//		drawgrid(&iogrid, screen, 0xFFFFFF00);
-//		drawgrid(&indgrid1, screen, 0xFFFFFF00);
-//		drawgrid(&indgrid2, screen, 0xFFFFFF00);
-//		drawgrid(&extragrid, screen, 0xFFFFFF00);
-//		SDL_UnlockSurface(screen);
 
 		SDL_RenderPresent(renderer);
 SDL_Delay(30);
