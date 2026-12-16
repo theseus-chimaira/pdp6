@@ -1,4 +1,7 @@
-#define _GNU_SOURCE	// TODO, make portable
+/* Linux declares pthread_setname_np with GNU extensions enabled. */
+#if defined(__linux__) && !defined(_GNU_SOURCE)
+#define _GNU_SOURCE
+#endif
 #include "threading.h"
 #include <assert.h>
 
