@@ -212,7 +212,10 @@ err(int n, char *fmt, ...)
 	error |= n;
 }
 
-void
+/* Fatal errors terminate assembly; callers never resume. */
+static void panic(char *fmt, ...) __attribute__((noreturn));
+
+static void
 panic(char *fmt, ...)
 {
 	va_list ap;
@@ -411,7 +414,8 @@ getln(void)
 	while(c = getc(infp), c != EOF){
 		if(c == 037){	/* line continuation */
 			lineno++;
-			getc(infp);
+			if((c = getc(infp)) == EOF)
+				break;
 			continue;
 		}
 		if(c == '\n')
@@ -690,7 +694,7 @@ token(void)
 
 	skipwhite();
 	while(*lp)
-		switch(ctab[*lp]){
+		switch(ctab[(unsigned char)*lp]){
 		case Letter:
 		case Digit:
 			return symnum();
@@ -739,7 +743,7 @@ token(void)
 			break;
 
 		default:
-			t.type = ctab[*lp++];
+			t.type = ctab[(unsigned char)*lp++];
 			return t;
 		}
 	t.type = Eol;
@@ -884,7 +888,6 @@ parseexpr(int i)
 {
 	Expr *e, *e2;
 	Token t;
-	Sym *s;
 	int oldradix;
 	Litword *litsav;
 
@@ -1703,7 +1706,7 @@ statement(void)
 void
 assemble(void)
 {
-	while(lp = getln()){
+	while((lp = getln()) != nil){
 		peekt.type = Unused;
 		statement();
 	}
