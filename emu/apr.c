@@ -129,7 +129,7 @@ rempulse(Apr *apr, Pulse *p)
 static void
 tracestate(Apr *apr)
 {
-	trace("AR/%012lo MQ/%012lo.%d MB/%012lo MA/%06o SC/%03o FE/%03o\n",
+	trace("AR/%012" PRIo64 " MQ/%012" PRIo64 ".%d MB/%012" PRIo64 " MA/%06o SC/%03o FE/%03o\n",
 		apr->c.ar, apr->c.mq, apr->mq36, apr->c.mb,
 		apr->ma, apr->sc, apr->fe);
 }
@@ -1028,20 +1028,20 @@ wake_pi(void *dev)
 		return;
 	// 8-4, 8-5
 	if(IOB_STATUS){
-		trace("PI STATUS %012lo\n", bus->c12);
+		trace("PI STATUS %012" PRIo64 "\n", bus->c12);
 		if(apr->pi_active) bus->c12 |= F28;
 		bus->c12 |= apr->pio;
 	}
 
 	// 8-4, 8-3
 	if(IOB_CONO_CLEAR){
-		trace("PI CONO CLEAR %012lo\n", bus->c12);
+		trace("PI CONO CLEAR %012" PRIo64 "\n", bus->c12);
 		if(bus->c12 & F23)
 			// can call directly
 			pi_reset_p(apr);
 	}
 	if(IOB_CONO_SET){
-		trace("PI CONO SET %012lo\n", bus->c12);
+		trace("PI CONO SET %012" PRIo64 "\n", bus->c12);
 		if(bus->c12 & F24) PIR_FM_IOB1;
 		if(bus->c12 & F25) PIO_FM_IOB1;
 		if(bus->c12 & F26) PIO0_FM_IOB1;

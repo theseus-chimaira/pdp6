@@ -258,7 +258,7 @@ dumpsym(void)
 	word p;
 	for(p = 0; p < symp; p += 2){
 		type = unrad50(symtab[p], name);
-		printf(" %02o %s %012lo\n", type, name, symtab[p+1]);
+		printf(" %02o %s %012" PRIo64 "\n", type, name, symtab[p+1]);
 	}
 }
 
@@ -273,7 +273,7 @@ checkundef(void)
 		type = unrad50(symtab[p], name);
 		if(type != SymUndef)
 			continue;
-		err(1, "undefined: %s %012lo", name, symtab[p+1]);
+		err(1, "undefined: %s %012" PRIo64 "", name, symtab[p+1]);
 	}
 }
 

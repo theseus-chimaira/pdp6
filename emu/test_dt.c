@@ -97,7 +97,7 @@ datai(IOBus *bus, int d)
 void
 printdc(Dc136 *dc)
 {
-	printf("DB/%012lo DA/%012lo CCT/%o SCT/%o CHMOD/%o\n",
+	printf("DB/%012" PRIo64 " DA/%012" PRIo64 " CCT/%o SCT/%o CHMOD/%o\n",
 		dc->db, dc->da, dc->cct, dc->sct, dc->ch_mode);
 	printf(" CLBD/%o DBDAMOVE/%o DARQ/%o DBRQ/%o INOUT/%o DEV/%o PIA/%o\n",
 		dc->data_clbd, dc->dbda_move, dc->da_rq, dc->db_rq,
@@ -210,7 +210,7 @@ fwdtest_w(void)
 			if(bufsz > 0){
 				w = bufp[--bufsz];
 				datao(bus, DC, w);
-				printf("DC send: %012lo\n", w);
+				printf("DC send: %012" PRIo64 "\n", w);
 			}
 //			break;
 		}
@@ -235,7 +235,7 @@ revtest_w(void)
 			if(bufsz > 0){
 				w = bufp[--bufsz];
 				datao(bus, DC, w);
-				printf("DC send: %012lo\n", w);
+				printf("DC send: %012" PRIo64 "\n", w);
 			}
 //			break;
 		}
@@ -256,7 +256,7 @@ fwdtest_r(void)
 		dttask.f(dt);
 		if(pireq == 7){
 			w = datai(bus, DC);
-			printf("DC got: %012lo\n", w);
+			printf("DC got: %012" PRIo64 "\n", w);
 //			break;
 		}
 	}
@@ -276,7 +276,7 @@ revtest_r(void)
 		dttask.f(dt);
 		if(pireq == 7){
 			w = datai(bus, DC);
-			printf("DC got: %012lo\n", w);
+			printf("DC got: %012" PRIo64 "\n", w);
 //			break;
 		}
 	}
@@ -301,7 +301,7 @@ fmttest(void)
 				--bufsz;
 				w = *bufp++;
 				datao(bus, DC, w);
-//				printf("DC send: %012lo\n", w);
+//				printf("DC send: %012" PRIo64 "\n", w);
 			}else
 				cono(bus, UTC, SEL|DLY2|UNIT1|0);
 //			break;

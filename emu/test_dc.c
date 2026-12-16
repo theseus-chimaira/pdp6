@@ -86,7 +86,7 @@ datai(IOBus *bus, int d)
 void
 printdc(Dc136 *dc)
 {
-	printf("DB/%012lo DA/%012lo CCT/%o SCT/%o CHMOD/%o\n",
+	printf("DB/%012" PRIo64 " DA/%012" PRIo64 " CCT/%o SCT/%o CHMOD/%o\n",
 		dc->db, dc->da, dc->cct, dc->sct, dc->ch_mode);
 	printf(" CLBD/%o DBDAMOVE/%o DARQ/%o DBRQ/%o INOUT/%o DEV/%o PIA/%o\n",
 		dc->data_clbd, dc->dbda_move, dc->da_rq, dc->db_rq,

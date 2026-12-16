@@ -371,12 +371,30 @@ putv(word w, int rel)
 
 /* Input */
 
+/* Pass two reads the NUL-terminated records emitted by pass one. */
+static char *
+readrecord(char *buf, size_t size)
+{
+	char *end = buf + size - 1;
+	char *p = buf;
+	int c;
+
+	while((c = getc(tmpfp)) != 0){
+		if(c == EOF || p == end)
+			panic("invalid assembler input record");
+		*p++ = c;
+	}
+	*p = '\0';
+	return p;
+}
+
 char*
 getln(void)
 {
 	int c;
 	char *s;
 	static char filen[MAXLINE];
+	int truncated = 0;
 
 	if(pass2)
 		for(;;){
@@ -389,24 +407,20 @@ getln(void)
 
 			c = getc(tmpfp);
 			if(c == 1){		/* filename */
-				s = filen;
-				while(c = getc(tmpfp), c)
-					*s++ = c;
-				*s = '\0';
+				s = readrecord(filen, sizeof filen);
 				filename = filen;
 				fprintf(lstfp, "\n\t%s\n\n", filename);
 				lineno = 0;
 				lastline = 0;
 			}else if(c == 2){	/* line */
-				s = line;
-				while(c = getc(tmpfp), c)
-					*s++ = c;
-				*s = '\0';
+				s = readrecord(line, sizeof line);
 				lineno++;
-				strcpy(curline, line);
+				memcpy(curline, line, (size_t)(s - line) + 1);
 				return line;
 			}else if(c == 3)	/* EOF */
 				return nil;
+			else
+				panic("invalid assembler input record type");
 		}
 
 	s = line;
@@ -420,10 +434,12 @@ getln(void)
 		}
 		if(c == '\n')
 			break;
-		if(s < &line[MAXLINE])
+		if(s < &line[MAXLINE-1])
 			*s++ = c & 0177;	/* force 7 bit */
+		else
+			truncated = 1;
 	}
-	if(s >= &line[MAXLINE])
+	if(truncated)
 		err(0, "warning: line too long");
 	if(c == EOF)
 		return nil;
@@ -984,7 +1000,7 @@ printexpr(Expr *e)
 		"+", "-", "*", "/", "!", "&", "_", "^D", "^O", "^B"
 	};
 	if(e->type == Xval)
-		printf("%lo %d", e->v.val, e->v.rel);
+		printf("%" PRIo64 " %d", e->v.val, e->v.rel);
 	else if(e->type == Xsym){
 		unsixbit(e->s->name, name);
 		printf("%s", name);
@@ -1293,7 +1309,7 @@ litOp(void)
 		littabs[nlit] = dot->v;
 	for(l = litlist; l; l = next){
 		next = l->next;
-//		printf("L: %012lo %d\n", l->v.val, l->v.rel);
+//		printf("L: %012" PRIo64 " %d\n", l->v.val, l->v.rel);
 		putv(l->v.val, l->v.rel);
 		free(l);
 	}
@@ -1812,7 +1828,7 @@ writesymtab(void)
 		putword(rad, 0);
 		putword(fw(0, right(s->v.val)), s->v.rel);
 
-		//printf("%s %3o: %012lo %o\n", name, s->type, s->v.val, s->v.rel);
+		//printf("%s %3o: %012" PRIo64 " %o\n", name, s->type, s->v.val, s->v.rel);
 		for(add = s->add; add; add = add->next){
 			//printf(" %c %06o\n", "rl"[add->l], right(add->v.val));
 

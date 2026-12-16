@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
+#include <inttypes.h>
 
 #define nil NULL
 typedef unsigned char uchar;
@@ -143,35 +144,35 @@ dumpf(uchar *dtp)
 		readf(&dtp, &mark, &w);
 		readf(&dtp, &mark, &w2);
 		w = w << 18 | w2;
-		printf("Block %012lo\n", w);
+		printf("Block %012" PRIo64 "\n", w);
 
 		// data unused
 		readf(&dtp, &mark, &w);
 		readf(&dtp, &mark, &w2);
 		w = w << 18 | w2;
-		printf("InterBlock1 %012lo\n", w);
+		printf("InterBlock1 %012" PRIo64 "\n", w);
 
 		readf(&dtp, &mark, &w);
-		printf("	Rev Check: %06lo\n", w);
+		printf("	Rev Check: %06" PRIo64 "\n", w);
 		for(j = 0; j < 128; j++){
 			readf(&dtp, &mark, &w);
 			readf(&dtp, &mark, &w2);
-			printf("	%o/%o %012lo\n", i, j, w << 18 | w2);
+			printf("	%o/%o %012" PRIo64 "\n", i, j, w << 18 | w2);
 		}
 		readf(&dtp, &mark, &w);
-		printf("	Check: %06lo\n", w);
+		printf("	Check: %06" PRIo64 "\n", w);
 
 		// data unused
 		readf(&dtp, &mark, &w);
 		readf(&dtp, &mark, &w2);
 		w = w << 18 | w2;
-		printf("InterBlock1 %012lo\n", w);
+		printf("InterBlock1 %012" PRIo64 "\n", w);
 
 		// reverse block mark
 		readf(&dtp, &mark, &w);
 		readf(&dtp, &mark, &w2);
 		w = w << 18 | w2;
-		printf("RevBlock %012lo\n", w);
+		printf("RevBlock %012" PRIo64 "\n", w);
 	}
 	readf(&dtp, &mark, &w);
 	readf(&dtp, &mark, &w);

@@ -1,3 +1,5 @@
+#include <inttypes.h>
+
 typedef uint64_t word;
 typedef uint32_t hword;
 

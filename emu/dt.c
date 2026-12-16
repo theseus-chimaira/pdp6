@@ -608,13 +608,13 @@ dt_tp2(Dt551 *dt)
 	if(!prev.ut_jb_done_flag && dt->ut_jb_done_flag){	// 3-8
 		if(dtdbg > 1 && UT_BM)
 			fprintf(stderr,
-			    "RBN done unit=%d pos=%ld da=%012lo db=%012lo cct=%d\n",
+			    "RBN done unit=%d pos=%ld da=%012" PRIo64 " db=%012" PRIo64 " cct=%d\n",
 			    dt->seldx ? dt->seldx->unit : -1,
 			    dt->seldx ? (long)(dt->seldx->cur - dt->seldx->start) : -1L,
 			    dt->dc->da, dt->dc->db, dt->dc->cct);
 		if(dtdbg && UT_DATA)
 			fprintf(stderr,
-			    "DTC data done unit=%d pos=%ld fcn=%o rev=%d da=%012lo db=%012lo cct=%d\n",
+			    "DTC data done unit=%d pos=%ld fcn=%o rev=%d da=%012" PRIo64 " db=%012" PRIo64 " cct=%d\n",
 			    dt->seldx ? dt->seldx->unit : -1,
 			    dt->seldx ? (long)(dt->seldx->cur - dt->seldx->start) : -1L,
 			    dt->ut_fcn, dt->ut_rev, dt->dc->da, dt->dc->db,
@@ -775,7 +775,7 @@ dtbuf |= dt->sense & 07;
 	PRINT2
 	else
 		debug("%c%d -- ", state, dt->tct);
-	debug(" %012lo %02o %d.%02o\n", dtbuf, dt->rwb, dt->uteck, dt->utek);
+	debug(" %012" PRIo64 " %02o %d.%02o\n", dtbuf, dt->rwb, dt->uteck, dt->utek);
 
 	dxmove(dt->seldx);
 
@@ -905,7 +905,7 @@ dbg2("UTC CONO CLEAR\n");
 			// UT CONO SET LONG, 1ms after UT CONO SET
 			//  triggers UT START level until end of delay
 
-dbg2("UTC CONO SET %06lo\n", bus->c12 & 0777777);
+dbg2("UTC CONO SET %06" PRIo64 "\n", bus->c12 & 0777777);
 dbg2("SEL/%o GO/%o REV/%o TIME/%o FCN/%o\n", dt->ut_units_select,
 	dt->ut_go, dt->ut_rev,
 	dt->ut_time, dt->ut_fcn);

@@ -189,11 +189,11 @@ exam(word addr, int fastmem, int format)
 		printf("Non existent memory\n");
 		return;
 	}
-	printf("%06lo: ", addr);
+	printf("%06" PRIo64 ": ", addr);
 	switch(format){
 	case FmtOct:
 	default:
-		printf("%012lo\n", *p);
+		printf("%012" PRIo64 "\n", *p);
 		break;
 
 	case FmtMnem:
@@ -496,7 +496,7 @@ c_xex(int argc, char *argv[])
 			if(w == (word)~0)
 				printf("can't examine %s\n", argv[i]);
 			else
-				printf("%012lo\n", w);
+				printf("%012" PRIo64 "\n", w);
 		}else
 			printf("no examine on %s\n", dev->type);
 	}

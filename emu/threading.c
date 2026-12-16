@@ -3,6 +3,9 @@
 #define _GNU_SOURCE
 #endif
 #include "threading.h"
+#ifdef __OpenBSD__
+#include <pthread_np.h>
+#endif
 #include <assert.h>
 
 #define USED(x) (void)(x)
@@ -208,9 +211,10 @@ threadwait(int id)
 void
 threadname(char *name)
 {
-	// TODO: make portable
-#ifdef __APPLE__
+#if defined(__APPLE__)
 	pthread_setname_np(name);
+#elif defined(__OpenBSD__)
+	pthread_set_name_np(pthread_self(), name);
 #else
 	pthread_setname_np(pthread_self(), name);
 #endif

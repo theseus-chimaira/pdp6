@@ -124,7 +124,7 @@ netconscycle(void *dev)
 		break;
 	case RDRQ:
 		d = readreg(nc->apr, a);
-	//	printf("got %lo\n", d);
+	//	printf("got %" PRIo64 "\n", d);
 		nc->buf[0] = 0;
 		nc->buf[1] = 5;
 		nc->buf[2] = ACK;

@@ -52,7 +52,7 @@ writemem(const char *file, word *mem, word size)
 				a = i;
 				fprintf(f, "%06o:\n", a);
 			}
-			fprintf(f, "%012lo\n", mem[a++]);
+			fprintf(f, "%012" PRIo64 "\n", mem[a++]);
 		}
 
 	fclose(f);
@@ -217,7 +217,7 @@ wakeff(Mem *mem, int sel, Membus *bus)
 	}
 	fmc_wr_sel = ff->fmc_act && !fma_rd_rq;
 	if(fmc_wr_sel && ff->fmc_wr && bus->c34){
-		//trace("	writing fmem %o %012lo\n", fma, bus->c34);
+		//trace("	writing fmem %o %012" PRIo64 "\n", fma, bus->c34);
 		ff->ff[fma] |= bus->c34 & FW;
 		bus->c34 = 0;
 	}

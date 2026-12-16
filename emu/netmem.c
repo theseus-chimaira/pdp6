@@ -56,7 +56,7 @@ netmemcycle(void *dev)
 		if(p == nil) goto err;
 		if(busy) goto wait;
 		*p = d;
-		printf("write %06lo %012lo\n", a, d);
+		printf("write %06" PRIo64 " %012" PRIo64 "\n", a, d);
 		nm->buf[0] = 0;
 		nm->buf[1] = 1;
 		nm->buf[2] = ACK;
@@ -67,7 +67,7 @@ netmemcycle(void *dev)
 		if(p == nil) goto err;
 		if(busy) goto wait;
 		d = *p;
-		printf("read %06lo %012lo\n", a, d);
+		printf("read %06" PRIo64 " %012" PRIo64 "\n", a, d);
 		nm->buf[0] = 0;
 		nm->buf[1] = 6;
 		nm->buf[2] = ACK;
@@ -84,7 +84,7 @@ netmemcycle(void *dev)
 	}
 	return;
 err:
-	printf("error address %06lo\n", a);
+	printf("error address %06" PRIo64 "\n", a);
 	nm->buf[0] = 1;
 	nm->buf[1] = 1;
 	nm->buf[2] = ERR;

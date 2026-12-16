@@ -51,7 +51,7 @@ dump(void)
 {
 	hword i;
 	for(i = 0; i < itemp-2; i++)
-		printf("%06o: %012lo\n", i, item[i]);
+		printf("%06o: %012" PRIo64 "\n", i, item[i]);
 }
 
 void

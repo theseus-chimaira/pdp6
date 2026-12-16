@@ -1051,7 +1051,7 @@ wake_dis(void *dev)
 			if(dis->done) bus->c12 |= F28;
 			bus->c12 |= (dis->pia_spec & 7) << 3;
 			bus->c12 |= dis->pia_data & 7;
-//printf("DIS STATUS %012lo\n", bus->c12);
+//printf("DIS STATUS %012" PRIo64 "\n", bus->c12);
 		}
 		if(IOB_DATAI){
 			if(dis->lp_flag){
@@ -1061,7 +1061,7 @@ wake_dis(void *dev)
 				bus->c12 |= dis->x;
 				bus->c12 |= (word)dis->y << 18;
 			}
-//printf("DIS DATAI %012lo\n", bus->c12);
+//printf("DIS DATAI %012" PRIo64 "\n", bus->c12);
 		}
 		if(IOB_CONO_CLEAR){
 //printf("DIS CONO CLEAR\n");
@@ -1082,7 +1082,7 @@ wake_dis(void *dev)
 				resume(dis);
 			if(bus->c12 & F29)
 				initiate(dis);
-//printf("DIS CONO SET %012lo\n", bus->c12);
+//printf("DIS CONO SET %012" PRIo64 "\n", bus->c12);
 		}
 		if(IOB_DATAO_CLEAR){
 //printf("DIS DATAO CLEAR\n");
@@ -1097,7 +1097,7 @@ wake_dis(void *dev)
 			dis->ib |= bus->c12;
 			dis->ibc = 2;
 			dis->word_busy = 1;
-//printf("DIS DATAO SET %012lo\n", bus->c12);
+//printf("DIS DATAO SET %012" PRIo64 "\n", bus->c12);
 		}
 	}
 	recalc_dis_req(dis);

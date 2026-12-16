@@ -634,7 +634,8 @@ char*
 disasm(word w)
 {
 	static char s[100];
-	char *p;
+	const char *name;
+	hword selector;
 	hword i, x, y;
 	hword ac, dev;
 	hword op;
@@ -647,18 +648,18 @@ disasm(word w)
 	op = (w >> 27) & 0777;
 	dev = (w >> 24) & 0774;
 	f = ac & 07;
-	p = s;
 	if((op & 0700) == 0700){
-		p += sprintf(p, "%s	", iomnemonics[f]);
-		p += sprintf(p, "%o,", dev);
+		name = iomnemonics[f];
+		selector = dev;
 	}else{
-		p += sprintf(p, "%s	", mnemonics[op]);
-		p += sprintf(p, "%o,", ac);
+		name = mnemonics[op];
+		selector = ac;
 	}
-	if(i)
-		p += sprintf(p, "@");
-	p += sprintf(p, "%o", y);
 	if(x)
-		p += sprintf(p, "(%o)", x);
+		snprintf(s, sizeof s, "%s\t%o,%s%o(%o)", name, selector,
+		    i ? "@" : "", y, x);
+	else
+		snprintf(s, sizeof s, "%s\t%o,%s%o", name, selector,
+		    i ? "@" : "", y);
 	return s;
 }

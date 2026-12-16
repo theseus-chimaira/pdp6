@@ -4,7 +4,8 @@ H=pdp6.h ../tools/pdp6common.h threading.h util.h args.h
 #CFLAGS= -Wno-shift-op-parentheses -Wno-logical-op-parentheses \
 #        -Wno-bitwise-op-parentheses
 #GCCFLAGS=-fno-diagnostics-show-caret
-CFLAGS= -std=gnu99 -g -O3 -Wall -Wno-parentheses $(GCCFLAGS)
+DEBUGFLAGS ?= -g
+CFLAGS= -std=gnu99 $(DEBUGFLAGS) -O3 -Wall -Wno-parentheses $(GCCFLAGS)
 #CFLAGS= -g -Wall -Wno-parentheses -fno-diagnostics-show-caret
 SDLFLAGS=`sdl2-config --cflags` `pkg-config SDL2_image --cflags` -DGRAPHICS
 

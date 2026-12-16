@@ -73,7 +73,7 @@ cp0:
 
 	// DASH CP1
 	if(DC_CCT_DONE){
-//printf("Full DA: %012lo\n", dc->da);
+//printf("Full DA: %012" PRIo64 "\n", dc->da);
 		dc->cct = 0;
 		set_da_rq(dc);
 	}else if(DC_SCT_DONE){
@@ -95,7 +95,7 @@ cp0:
 void
 dcgv(Dc136 *dc, int n, word c, int rev)
 {
-//printf("DC Taking %06lo from dev %d\n", c, n);
+//printf("DC Taking %06" PRIo64 " from dev %d\n", c, n);
 
 	if(n != dc->device)
 		return;
@@ -145,7 +145,7 @@ dctk(Dc136 *dc, int n, int rev)
 	}
 	dash_cp0(dc);
 	recalc_dc_req(dc);
-//printf("DC Giving %06lo to dev %d\n", c, n);
+//printf("DC Giving %06" PRIo64 " to dev %d\n", c, n);
 	return c;
 }
 
@@ -194,7 +194,7 @@ wake_dc(void *dev)
 		}
 		if(IOB_DATAI){
 			bus->c12 |= dc->db;
-//printf("Sending DB to APR: %012lo\n", dc->db);
+//printf("Sending DB to APR: %012" PRIo64 "\n", dc->db);
 			dc->db_rq = 0;
 			set_dbda_move(dc);
 		}
@@ -214,7 +214,7 @@ wake_dc(void *dev)
 			DB_CLR;
 		if(IOB_DATAO_SET){
 			dc->db |= bus->c12;
-//printf("Got DB from APR: %012lo\n", dc->db);
+//printf("Got DB from APR: %012" PRIo64 "\n", dc->db);
 			set_dbda_move(dc);
 		}
 

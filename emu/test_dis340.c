@@ -48,7 +48,7 @@ check_status_layout(void)
 	wake_dis(&dis);
 	want = F0 | ((word)VCM << 15) | F24 | F25 | F26 | F27 | F28;
 	if((bus.c12 & want) != want){
-		fprintf(stderr, "status layout: got %012lo want mask %012lo\n",
+		fprintf(stderr, "status layout: got %012" PRIo64 " want mask %012" PRIo64 "\n",
 		    bus.c12, want);
 		return 1;
 	}
@@ -197,7 +197,7 @@ check_lightpen_latch(void)
 	bus.c34 = IOBUS_IOB_DATAI;
 	wake_dis(&dis);
 	if(bus.c12 != (((word)0456 << 18) | 0123)){
-		fprintf(stderr, "DATAI returned %012lo, expected latched Y,,X\n",
+		fprintf(stderr, "DATAI returned %012" PRIo64 ", expected latched Y,,X\n",
 		    bus.c12);
 		return 1;
 	}

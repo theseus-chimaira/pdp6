@@ -9,6 +9,14 @@ export PDP10_PREFIX
 export TMPDIR
 mkdir -p "$TMPDIR"
 : "${JOBS:=2}"
+: "${MAKE:=make}"
+: "${CC:=cc}"
+# OpenBSD/octeon uses a system linker supporting DWARF 2.
+if [ "$(uname -s)" = OpenBSD ]; then
+    : "${DEBUGFLAGS:=-gdwarf-2}"
+else
+    : "${DEBUGFLAGS:=-g}"
+fi
 # The interactive panel requires SDL; keep headless worker builds independent.
 panel=no
 case "${1:-}" in
@@ -92,10 +100,10 @@ p10_install_bin()
 
 # Preserve the SIMH pdp6 binary name. AAP uses pdp6-aap.
 cd "$root"
-make -B -j"$JOBS" -C emu pdp6_s pdp6_n pdp6_headless
-make -B -j"$JOBS" -C tools all
+"$MAKE" -B -j"$JOBS" -C emu pdp6_s pdp6_n pdp6_headless CC="$CC" DEBUGFLAGS="$DEBUGFLAGS"
+"$MAKE" -B -j"$JOBS" -C tools all CC="$CC" DEBUGFLAGS="$DEBUGFLAGS"
 if [ "$panel" = yes ]; then
-    make -B -j"$JOBS" -C emu pdp6
+    "$MAKE" -B -j"$JOBS" -C emu pdp6 CC="$CC" DEBUGFLAGS="$DEBUGFLAGS"
 fi
 p10_install_bin emu/pdp6_headless pdp6-aap
 for name in pdp6_s pdp6_n pdp6_headless; do

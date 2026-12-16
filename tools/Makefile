@@ -1,14 +1,16 @@
+DEBUGFLAGS ?= -g
+
 all: as6 ld6 ptdump dtr2dta dta2dtr
 
 as6: as6.c pdp6common.c pdp6common.h ../emu/args.h
-	cc -g as6.c pdp6common.c -o as6
+	$(CC) $(DEBUGFLAGS) as6.c pdp6common.c -o as6
 ld6: ld6.c pdp6common.c pdp6common.h ../emu/args.h
-	cc -g ld6.c pdp6common.c -o ld6
+	$(CC) $(DEBUGFLAGS) ld6.c pdp6common.c -o ld6
 ptdump: ptdump.c pdp6common.c pdp6common.h
-	cc -g ptdump.c pdp6common.c -o ptdump
+	$(CC) $(DEBUGFLAGS) ptdump.c pdp6common.c -o ptdump
 
 dtr2dta: dtr2dta.c
-	cc -o $@ $<
+	$(CC) -o $@ $<
 
 dta2dtr: dtr2dta.c
-	cc -o $@ $<
+	$(CC) -o $@ $<

@@ -7,6 +7,6 @@ main()
 {
 	word w;
 	while(w = readw(stdin), w != ~0)
-		printf("%012lo\n", w);
+		printf("%012" PRIo64 "\n", w);
 	return 0;
 }
