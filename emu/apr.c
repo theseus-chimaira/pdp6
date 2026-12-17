@@ -981,15 +981,15 @@ wake_cpa(void *dev)
 		if(bus->c12 & F18) apr->cpa_pdl_ov = 0;
 		if(bus->c12 & F19) bus->c34 |= IOBUS_IOB_RESET;	// 8-1
 #ifdef FIX_USER_IOT
-		// IO reset seems to reset this too?
+		// The original part3 diagnostic also requires I/O reset.
 		if(bus->c12 & F19) apr->cpa_iot_user = 0;
-		// these bits seem to be flipped in the schematics
-		if(bus->c12 & F20) apr->cpa_iot_user = 0;
-		if(bus->c12 & F21) apr->cpa_iot_user = 1;
-#else
-		if(bus->c12 & F20) apr->cpa_iot_user = 1;
-		if(bus->c12 & F21) apr->cpa_iot_user = 0;
 #endif
+		/* F-67 (166), Sep 1965, figures 4-13 and 8-5:
+		 * IOB21 clears CPA IOT USER, IOB20 sets it.
+		 * Retain the existing set-last model convention if both
+		 * are asserted; simultaneous hardware behavior is unknown. */
+		if(bus->c12 & F21) apr->cpa_iot_user = 0;
+		if(bus->c12 & F20) apr->cpa_iot_user = 1;
 		if(bus->c12 & F22) apr->cpa_illeg_op = 0;
 		if(bus->c12 & F23) apr->cpa_non_exist_mem = 0;
 		if(bus->c12 & F24) apr->cpa_clock_enable = 0;
@@ -3610,6 +3610,11 @@ if(!apr->run){
 	/* Pulses to memory */
 	if(apr->membus.c12_pulse & (MEMBUS_WR_RS | MEMBUS_RQ_CYC)){
 		memory = wakemem(&apr->membus, apr->pulse_clock);
+		/* The processor drives write data only during WR RS. Release
+		 * it even if no memory is present to consume the pulse (NXM).
+		 * Otherwise the next read ORs stale write data into MB. */
+		if(apr->membus.c12_pulse & MEMBUS_WR_RS)
+			apr->membus.c34 = 0;
 		apr->membus.c12 &= ~MEMBUS_WR_RS;
 	}
 
