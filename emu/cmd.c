@@ -768,7 +768,7 @@ c_cpustatus(int argc, char *argv[])
 		state = "START_PENDING";
 	else
 		state = "HALTED";
-	printf("APR_STATUS_V1 %s\n", state);
+	printf("APR_STATUS %s\n", state);
 	fflush(stdout);
 }
 
@@ -778,7 +778,7 @@ c_aprclass(int argc, char *argv[])
 	Apr *a = getapr();
 	(void)argc;
 	(void)argv;
-	printf("APR_CLASS_V1 NXM=%d ILLOP=%d PDLOV=%d "
+	printf("APR_CLASS NXM=%d ILLOP=%d PDLOV=%d "
 	       "PI_ACTIVE=%d PI_REQ=%03o PI_CYC=%d\n",
 	       !!a->cpa_non_exist_mem, !!a->cpa_illeg_op,
 	       !!a->cpa_pdl_ov, !!a->pi_active,
